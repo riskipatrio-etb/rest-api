@@ -14,8 +14,10 @@ func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 
 	items := usecase.NewItemService(memory.NewItemRepo())
-	auth := usecase.NewAuthService(memory.NewUserRepo(), os.Getenv("AUTH_SECRET"))
-	srv := httpapi.NewServer(items, auth)
+	userRepo := memory.NewUserRepo()
+	users := usecase.NewUserService(userRepo)
+	auth := usecase.NewAuthService(userRepo, os.Getenv("AUTH_SECRET"))
+	srv := httpapi.NewServer(items, users, auth)
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = ":8000"
