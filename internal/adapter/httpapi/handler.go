@@ -13,11 +13,12 @@ import (
 
 type Server struct {
 	items *usecase.ItemService
+	users *usecase.UserService
 	auth  *usecase.AuthService
 }
 
-func NewServer(items *usecase.ItemService, auth *usecase.AuthService) *Server {
-	return &Server{items: items, auth: auth}
+func NewServer(items *usecase.ItemService, users *usecase.UserService, auth *usecase.AuthService) *Server {
+	return &Server{items: items, users: users, auth: auth}
 }
 
 func (s *Server) Handler() http.Handler {
@@ -32,6 +33,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /items/{id}", s.getItem)
 	mux.HandleFunc("PUT /items/{id}", s.updateItem)
 	mux.HandleFunc("DELETE /items/{id}", s.deleteItem)
+	mux.HandleFunc("POST /users", s.createUser)
+	mux.HandleFunc("GET /users", s.listUsers)
+	mux.HandleFunc("GET /users/{username}", s.getUser)
+	mux.HandleFunc("PUT /users/{username}", s.updateUser)
+	mux.HandleFunc("DELETE /users/{username}", s.deleteUser)
 	return s.withLogging(s.protectDocs(mux))
 }
 
@@ -97,6 +103,75 @@ func (s *Server) resolveUser(header string) (string, bool) {
 	return "", false
 }
 
+type userOut struct {
+	ID       string `json:"id"`
+	Username string `json:"username"`
+}
+
+func toUserOut(u domain.User) userOut {
+	return userOut{ID: u.ID, Username: u.Username}
+}
+
+// ponytail: /users is unauthenticated like /items (default Q1); add auth middleware + 401 tests if approver asks.
+func (s *Server) listUsers(w http.ResponseWriter, _ *http.Request) {
+	users := s.users.List()
+	out := make([]userOut, 0, len(users))
+	for _, u := range users {
+		out = append(out, toUserOut(u))
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if json.NewDecoder(r.Body).Decode(&body) != nil {
+		writeError(w, http.StatusUnprocessableEntity, "invalid payload")
+		return
+	}
+	u, err := s.users.Create(body.Username, body.Password)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toUserOut(u))
+}
+
+func (s *Server) getUser(w http.ResponseWriter, r *http.Request) {
+	u, err := s.users.Get(r.PathValue("username"))
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toUserOut(u))
+}
+
+func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Password *string `json:"password"`
+	}
+	if json.NewDecoder(r.Body).Decode(&body) != nil {
+		writeError(w, http.StatusUnprocessableEntity, "invalid payload")
+		return
+	}
+	u, err := s.users.Update(r.PathValue("username"), body.Password)
+	if err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toUserOut(u))
+}
+
+func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) {
+	if err := s.users.Delete(r.PathValue("username")); err != nil {
+		writeDomainError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *Server) listItems(w http.ResponseWriter, _ *http.Request) {
 	items := s.items.List()
 	out := make([]itemOut, 0, len(items))
@@ -159,7 +234,11 @@ func writeDomainError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
-	case errors.Is(err, domain.ErrNameBlank), errors.Is(err, domain.ErrNameTooBig):
+	case errors.Is(err, domain.ErrUserExists):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, domain.ErrNameBlank), errors.Is(err, domain.ErrNameTooBig),
+		errors.Is(err, domain.ErrUsernameBlank), errors.Is(err, domain.ErrUsernameTooBig),
+		errors.Is(err, domain.ErrPasswordBlank), errors.Is(err, domain.ErrPasswordTooBig):
 		writeError(w, http.StatusUnprocessableEntity, err.Error())
 	default:
 		writeError(w, http.StatusInternalServerError, "internal error")
