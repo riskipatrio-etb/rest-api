@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 
@@ -11,6 +11,8 @@ import (
 )
 
 func main() {
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
+
 	items := usecase.NewItemService(memory.NewItemRepo())
 	auth := usecase.NewAuthService(memory.NewUserRepo(), os.Getenv("AUTH_SECRET"))
 	srv := httpapi.NewServer(items, auth)
@@ -18,5 +20,9 @@ func main() {
 	if addr == "" {
 		addr = ":8000"
 	}
-	log.Fatal(http.ListenAndServe(addr, srv.Handler()))
+	slog.Info("server starting", "addr", addr)
+	if err := http.ListenAndServe(addr, srv.Handler()); err != nil {
+		slog.Error("server stopped", "err", err)
+		os.Exit(1)
+	}
 }

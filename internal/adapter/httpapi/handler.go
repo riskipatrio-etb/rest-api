@@ -32,7 +32,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /items/{id}", s.getItem)
 	mux.HandleFunc("PUT /items/{id}", s.updateItem)
 	mux.HandleFunc("DELETE /items/{id}", s.deleteItem)
-	return s.protectDocs(mux)
+	return s.withLogging(s.protectDocs(mux))
 }
 
 type itemBody struct {
