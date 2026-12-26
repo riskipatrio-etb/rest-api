@@ -59,7 +59,7 @@ type UserRepo struct {
 
 func NewUserRepo() *UserRepo {
 	return &UserRepo{users: map[string]domain.User{
-		"admin": {Username: "admin", PasswordHash: "admin123"},
+		"admin": {ID: "admin", Username: "admin", PasswordHash: "admin123"},
 	}}
 }
 
