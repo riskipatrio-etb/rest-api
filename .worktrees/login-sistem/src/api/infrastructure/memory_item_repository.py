@@ -1,0 +1,23 @@
+from src.api.domain.item import Item
+
+
+class InMemoryItemRepository:
+    def __init__(self) -> None:
+        self._items: dict[str, Item] = {}
+
+    def add(self, item: Item) -> Item:
+        self._items[item.id] = item
+        return item
+
+    def get(self, item_id: str) -> Item | None:
+        return self._items.get(item_id)
+
+    def list(self) -> list[Item]:
+        return list(self._items.values())
+
+    def save(self, item: Item) -> Item:
+        self._items[item.id] = item
+        return item
+
+    def delete(self, item_id: str) -> bool:
+        return self._items.pop(item_id, None) is not None

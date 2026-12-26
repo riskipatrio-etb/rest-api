@@ -1,0 +1,327 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "ZEUS Sandbox API",
+    "version": "1.0.0",
+    "description": "Kontrak REST & GraphQL ZEUS Sandbox (auth, GraphQL)."
+  },
+  "components": {
+    "schemas": {
+      "User": {
+        "type": "object",
+        "properties": {
+          "username": { "type": "string" },
+          "role": { "type": "string", "enum": ["admin", "user"] }
+        }
+      },
+      "UserInput": {
+        "type": "object",
+        "properties": {
+          "username": { "type": "string", "minLength": 3, "maxLength": 32 },
+          "password": { "type": "string", "minLength": 6, "writeOnly": true },
+          "role": { "type": "string", "enum": ["admin", "user"] }
+        },
+        "required": ["username", "password"]
+      }
+    },
+    "securitySchemes": {
+      "basicAuth": {
+        "type": "http",
+        "scheme": "basic"
+      },
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  },
+  "paths": {
+    "/api/login": {
+      "post": {
+        "summary": "Login dengan username dan password",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "username": {
+                    "type": "string",
+                    "description": "Username."
+                  },
+                  "password": {
+                    "type": "string",
+                    "description": "Password."
+                  }
+                },
+                "required": [
+                  "username",
+                  "password"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login sukses, returns auth token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "description": "Auth token untuk request selanjutnya (format username:timestamp:hmac)."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON tidak valid"
+          },
+          "401": {
+            "description": "Kredensial salah"
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "summary": "User terautentikasi saat ini",
+        "operationId": "getMe",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "User aktif",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "user": {
+                      "type": "object",
+                      "properties": {
+                        "username": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Belum terotentikasi / token tidak valid"
+          }
+        }
+      }
+    },
+    "/api/users": {
+      "get": {
+        "summary": "Daftar user",
+        "operationId": "listUsers",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "Daftar user (tanpa password)",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "users": { "type": "array", "items": { "$ref": "#/components/schemas/User" } } } } } }
+          },
+          "401": { "description": "Token Bearer tidak valid / tidak ada" },
+          "403": { "description": "Butuh role admin" }
+        }
+      },
+      "post": {
+        "summary": "Buat user baru",
+        "operationId": "createUser",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserInput" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "User dibuat",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } }
+          },
+          "400": { "description": "Input tidak valid / JSON rusak" },
+          "401": { "description": "Token Bearer tidak valid / tidak ada" },
+          "403": { "description": "Butuh role admin" },
+          "409": { "description": "Username sudah dipakai" }
+        }
+      }
+    },
+    "/api/users/{username}": {
+      "parameters": [
+        { "name": "username", "in": "path", "required": true, "schema": { "type": "string" } }
+      ],
+      "get": {
+        "summary": "Detail user",
+        "operationId": "getUser",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "200": {
+            "description": "User",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } }
+          },
+          "401": { "description": "Token Bearer tidak valid / tidak ada" },
+          "403": { "description": "Butuh role admin" },
+          "404": { "description": "User tidak ditemukan" }
+        }
+      },
+      "put": {
+        "summary": "Ganti data user",
+        "operationId": "replaceUser",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserInput" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "User diperbarui",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } }
+          },
+          "400": { "description": "Input tidak valid" },
+          "401": { "description": "Token Bearer tidak valid / tidak ada" },
+          "403": { "description": "Butuh role admin" },
+          "404": { "description": "User tidak ditemukan" },
+          "409": { "description": "Username sudah dipakai" }
+        }
+      },
+      "patch": {
+        "summary": "Ubah sebagian data user",
+        "operationId": "updateUser",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserInput" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "User diperbarui",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } }
+          },
+          "400": { "description": "Input tidak valid" },
+          "401": { "description": "Token Bearer tidak valid / tidak ada" },
+          "403": { "description": "Butuh role admin" },
+          "404": { "description": "User tidak ditemukan" },
+          "409": { "description": "Username sudah dipakai" }
+        }
+      },
+      "delete": {
+        "summary": "Hapus user",
+        "operationId": "deleteUser",
+        "security": [{ "bearerAuth": [] }],
+        "responses": {
+          "204": { "description": "User dihapus" },
+          "401": { "description": "Token Bearer tidak valid / tidak ada" },
+          "403": { "description": "Butuh role admin" },
+          "404": { "description": "User tidak ditemukan" }
+        }
+      }
+    },
+    "/graphql": {
+      "get": {
+        "summary": "GraphQL playground UI",
+        "operationId": "graphqlUi",
+        "responses": {
+          "200": {
+            "description": "Halaman HTML GraphQL UI",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Execute GraphQL query/mutation",
+        "operationId": "executeGraphQL",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "basicAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "query": {
+                    "type": "string"
+                  },
+                  "variables": {
+                    "type": "object"
+                  },
+                  "operationName": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "query"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hasil GraphQL (data dan/atau errors, termasuk error validasi/kompleksitas)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "nullable": true
+                    },
+                    "errors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON tidak valid / query kosong"
+          },
+          "401": {
+            "description": "Belum terotentikasi"
+          }
+        }
+      }
+    }
+  }
+}

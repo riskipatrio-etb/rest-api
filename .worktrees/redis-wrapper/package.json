@@ -1,0 +1,12 @@
+{
+  "name": "zeus-e2e-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "graphql": "^17.1.0"
+  }
+}
